@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Manrope', system-ui, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.bid-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+.bid-scroll::-webkit-scrollbar-track {
+  background: #eff1ee;
+  border-radius: 9999px;
+}
+
+.bid-scroll::-webkit-scrollbar-thumb {
+  background: #c5cbc7;
+  border-radius: 9999px;
+}

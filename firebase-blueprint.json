@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private user account preferences and notification settings",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated user UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address",
+          "maxLength": 200
+        },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether browser/app day-before reminders are enabled"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp"
+        }
+      },
+      "required": ["uid", "displayName", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "Tender": {
+      "title": "Tender",
+      "description": "A public tender record with header details, appointment reminder, projects, contractors, and bid amounts",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner user UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tenderNumber": {
+          "type": "string",
+          "description": "Official tender reference number",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "tenderDate": {
+          "type": "string",
+          "description": "Tender date in YYYY-MM-DD format",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "tenderTime": {
+          "type": "string",
+          "description": "Optional tender time in HH:MM format",
+          "maxLength": 5
+        },
+        "wilayaCode": {
+          "type": "string",
+          "description": "Algerian Wilaya code (01 to 58)",
+          "minLength": 2,
+          "maxLength": 2,
+          "pattern": "^\\d{2}$"
+        },
+        "wilayaName": {
+          "type": "string",
+          "description": "Algerian Wilaya name in Arabic",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "title": {
+          "type": "string",
+          "description": "Optional tender subject or contracting authority",
+          "maxLength": 160
+        },
+        "reminderEnabled": {
+          "type": "boolean",
+          "description": "Whether 1-day-before alert is active"
+        },
+        "projects": {
+          "type": "array",
+          "description": "Bounded list of numbered projects/lots (max 120)"
+        },
+        "contractors": {
+          "type": "array",
+          "description": "Bounded list of contractors (max 30)"
+        },
+        "bids": {
+          "type": "object",
+          "description": "Map of projectId__contractorId keys to numeric bid amounts"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "tenderNumber",
+        "tenderDate",
+        "tenderTime",
+        "wilayaCode",
+        "wilayaName",
+        "title",
+        "reminderEnabled",
+        "projects",
+        "contractors",
+        "bids",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateProfile"
+      },
+      "description": "Private user profile and notification settings keyed by Firebase Auth UID"
+    },
+    "/tenders/{tenderId}": {
+      "schema": {
+        "$ref": "#/entities/Tender"
+      },
+      "description": "User-owned tender appointments, projects, contractors, and bid comparison matrix"
+    }
+  }
+}

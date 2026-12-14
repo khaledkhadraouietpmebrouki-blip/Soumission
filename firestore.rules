@@ -1,0 +1,215 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Validation Blueprint: UserPrivateProfile ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && data.notificationsEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Validation Blueprint: Tender ---
+    function isValidProjectItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'number', 'name'])
+        && item.keys().hasOnly(['id', 'number', 'name'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 64
+        && item.number is int && item.number >= 1 && item.number <= 999
+        && item.name is string && item.name.size() <= 240;
+    }
+
+    function isValidContractorItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'name'])
+        && item.keys().hasOnly(['id', 'name'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 64
+        && item.name is string && item.name.size() >= 1 && item.name.size() <= 120;
+    }
+
+    function isValidTender(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'tenderNumber',
+          'tenderDate',
+          'tenderTime',
+          'wilayaCode',
+          'wilayaName',
+          'title',
+          'reminderEnabled',
+          'projects',
+          'contractors',
+          'bids',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'tenderNumber',
+          'tenderDate',
+          'tenderTime',
+          'wilayaCode',
+          'wilayaName',
+          'title',
+          'reminderEnabled',
+          'projects',
+          'contractors',
+          'bids',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.tenderNumber is string
+        && data.tenderNumber.size() >= 1
+        && data.tenderNumber.size() <= 60
+        && data.tenderDate is string
+        && data.tenderDate.size() == 10
+        && data.tenderDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.tenderTime is string
+        && data.tenderTime.size() <= 5
+        && (data.tenderTime == '' || data.tenderTime.matches('^\\d{2}:\\d{2}$'))
+        && data.wilayaCode is string
+        && data.wilayaCode.size() == 2
+        && data.wilayaCode.matches('^\\d{2}$')
+        && data.wilayaName is string
+        && data.wilayaName.size() >= 2
+        && data.wilayaName.size() <= 60
+        && data.title is string
+        && data.title.size() <= 160
+        && data.reminderEnabled is bool
+        && data.projects is list
+        && data.projects.size() <= 120
+        && (data.projects.size() == 0 || isValidProjectItem(data.projects[0]))
+        && data.contractors is list
+        && data.contractors.size() <= 30
+        && (data.contractors.size() == 0 || isValidContractorItem(data.contractors[0]))
+        && data.bids is map
+        && data.bids.size() <= 3600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'notificationsEnabled',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // --- Collection: /tenders/{tenderId} ---
+    match /tenders/{tenderId} {
+      allow get: if isValidId(tenderId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isValidId(tenderId)
+        && isSignedIn()
+        && isValidTender(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(tenderId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid
+        && isValidTender(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update tender header & reminder settings
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'tenderNumber',
+            'tenderDate',
+            'tenderTime',
+            'wilayaCode',
+            'wilayaName',
+            'title',
+            'reminderEnabled',
+            'updatedAt'
+          ]) ||
+          // Action 2: Update projects, contractors, and bid amounts matrix
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'projects',
+            'contractors',
+            'bids',
+            'updatedAt'
+          ]) ||
+          // Action 3: Full tender document save from editor
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'tenderNumber',
+            'tenderDate',
+            'tenderTime',
+            'wilayaCode',
+            'wilayaName',
+            'title',
+            'reminderEnabled',
+            'projects',
+            'contractors',
+            'bids',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(tenderId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

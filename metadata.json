@@ -1,0 +1,6 @@
+{
+  "name": "دفتر المناقصات — متابعة العروض والمواعيد",
+  "description": "تطبيق هاتف لمتابعة مواعيد المناقصات مع تنبيه قبل بيوم، مقارنة أسعار المقاولين للمشاريع وتحديد أقل سعر تلقائياً، وطباعة كل مناقصة كصورة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
